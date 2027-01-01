@@ -6,25 +6,29 @@
 <title>TIME CAPSULE AI</title>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   font-family: Arial, sans-serif;
-  background: #101827;
+  background: linear-gradient(135deg,#08111f,#172d49,#101827);
   color: white;
   text-align: center;
   padding: 30px 15px;
+  min-height: 100vh;
 }
 
 .container {
-  max-width: 500px;
+  max-width: 550px;
   margin: auto;
   background: #1e293b;
   padding: 25px;
-  border-radius: 15px;
+  border-radius: 18px;
+  box-shadow: 0 10px 35px #0008;
 }
+
+h1 { color: #7dd3fc; }
+
+.subtitle { color: #cbd5e1; }
 
 input, textarea, button {
   width: 100%;
@@ -32,11 +36,17 @@ input, textarea, button {
   margin: 10px 0;
   border: none;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 15px;
 }
 
 textarea {
-  min-height: 120px;
+  min-height: 130px;
+  resize: vertical;
+}
+
+input, textarea {
+  background: #f8fafc;
+  color: #172033;
 }
 
 button {
@@ -44,15 +54,70 @@ button {
   color: #102033;
   font-weight: bold;
   cursor: pointer;
+  transition: .2s;
+}
+
+button:hover { background: #7dd3fc; }
+
+.secondary {
+  background: #64748b;
+  color: white;
+}
+
+.delete {
+  background: #ef4444;
+  color: white;
 }
 
 .capsule {
   background: #334155;
-  padding: 15px;
-  margin-top: 15px;
-  border-radius: 10px;
+  padding: 17px;
+  margin-top: 16px;
+  border-radius: 12px;
   text-align: left;
+  overflow-wrap: anywhere;
 }
+
+.capsule h3 { color: #7dd3fc; }
+
+.countdown {
+  color: #facc15;
+  font-weight: bold;
+  margin: 12px 0;
+}
+
+.locked {
+  color: #fbbf24;
+  background: #45391e;
+  padding: 10px;
+  border-radius: 8px;
+}
+
+.unlocked {
+  color: #86efac;
+}
+
+.memory {
+  max-width: 100%;
+  max-height: 250px;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+
+.small {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actions button { flex: 1; }
+
+label { display: block; margin-top: 12px; }
+
 </style>
 </head>
 
@@ -61,82 +126,352 @@ button {
 <div class="container">
 
 <h1>⏳ TIME CAPSULE AI</h1>
-<p>Save a message for your future self.</p>
+<p class="subtitle">Your memories. Your dreams. Your future.</p>
 
 <input id="title" placeholder="Capsule title">
 
 <textarea id="message"
 placeholder="Write a message to your future self..."></textarea>
 
-<label>Choose your opening date</label>
-<input type="date" id="date">
-
-<button onclick="saveCapsule()">
-Create My Time Capsule
+<button type="button" onclick="generateMessage()">
+✨ Generate a Future Message
 </button>
 
-<h2>My Capsules</h2>
+<label>📅 Choose your opening date</label>
+<input type="date" id="date">
+
+<label>📸 Add a photo or video memory</label>
+<input type="file" id="media" accept="image/,video/">
+
+<p class="small">
+Your selected media is stored in this browser.
+</p>
+
+<button onclick="saveCapsule()" id="saveBtn">
+Create My Time Capsule 🚀
+</button>
+
+<h2>💌 My Capsules</h2>
 <div id="capsules"></div>
 
 </div>
 
 <script>
-function saveCapsule() {
-  const title = document.getElementById("title").value;
-  const message = document.getElementById("message").value;
-  const date = document.getElementById("date").value;
 
-  if (!title || !message || !date) {
-    alert("Please fill in all fields!");
+const DB_NAME = "TimeCapsuleDB";
+const STORE = "capsules";
+let editingId = null;
+let database;
+
+// Open IndexedDB for persistent capsule and media storage.
+const request = indexedDB.open(DB_NAME, 1);
+
+request.onupgradeneeded = function(event) {
+  const db = event.target.result;
+  if (!db.objectStoreNames.contains(STORE)) {
+    db.createObjectStore(STORE, { keyPath: "id" });
+  }
+};
+
+request.onsuccess = function(event) {
+  database = event.target.result;
+  showCapsules();
+};
+
+request.onerror = function() {
+  alert("Storage could not be opened. Please try another browser.");
+};
+
+function getAllCapsules() {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(STORE, "readonly");
+    const store = transaction.objectStore(STORE);
+    const request = store.getAll();
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function putCapsule(capsule) {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(STORE, "readwrite");
+    transaction.objectStore(STORE).put(capsule);
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+
+function deleteCapsule(id) {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(STORE, "readwrite");
+    transaction.objectStore(STORE).delete(id);
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+
+// Generate an inspirational message using built-in templates.
+// A real AI service requires a secure backend and API connection.
+function generateMessage() {
+
+  const messages = [
+    `Dear Future Me,
+
+I hope you are happy and proud of how far you have come.
+
+Remember every struggle, every sacrifice and every dream that made you who you are today.
+
+Never give up on yourself. Keep smiling and keep growing.
+
+With love,
+Your Past Self ❤️`,
+
+    `Hello Future Me!
+
+Did you achieve the dreams we once talked about?
+
+I hope you are living a beautiful life, making your family proud and surrounded by people who truly love you.
+
+Remember where you started and how hard you worked.
+
+Keep shining! ✨`,
+
+    `Dear Future Me,
+
+I am writing this message with hope and excitement.
+
+I hope you have become stronger, wiser and more confident.
+
+Never allow failure to stop you. Every small step matters.
+
+Believe in yourself. Your dreams are worth fighting for.
+
+See you in the future! ❤️`
+  ];
+
+  const message = messages[
+    Math.floor(Math.random() * messages.length)
+  ];
+
+  document.getElementById("message").value = message;
+}
+
+// Create or update a capsule.
+async function saveCapsule() {
+
+  if (!database) {
+    alert("Storage is still loading. Please try again.");
     return;
   }
 
-  const capsules = JSON.parse(
-    localStorage.getItem("capsules") || "[]"
-  );
+  const title = document.getElementById("title").value.trim();
+  const message = document.getElementById("message").value.trim();
+  const date = document.getElementById("date").value;
+  const file = document.getElementById("media").files[0];
 
-  capsules.push({title, message, date});
+  if (!title || !message || !date) {
+    alert("Please fill in the title, message and opening date!");
+    return;
+  }
 
-  localStorage.setItem(
-    "capsules",
-    JSON.stringify(capsules)
-  );
+  const opening = new Date(date + "T00:00:00");
 
-  alert("Your time capsule has been saved!");
+  if (opening < new Date(new Date().toDateString())) {
+    alert("Please choose today or a future date.");
+    return;
+  }
 
+  try {
+    let existing = null;
+
+    if (editingId) {
+      const all = await getAllCapsules();
+      existing = all.find(c => c.id === editingId);
+    }
+
+    const capsule = {
+      id: editingId || crypto.randomUUID(),
+      title,
+      message,
+      date,
+      media: file || existing?.media || null,
+      mediaType: file ? file.type : existing?.mediaType || ""
+    };
+
+    await putCapsule(capsule);
+
+    alert(editingId
+      ? "Capsule updated successfully!"
+      : "Your time capsule has been created!");
+
+    clearForm();
+    await showCapsules();
+
+  } catch (error) {
+    alert("Could not save. Your browser storage may be full.");
+    console.error(error);
+  }
+}
+
+function clearForm() {
   document.getElementById("title").value = "";
   document.getElementById("message").value = "";
   document.getElementById("date").value = "";
-
-  showCapsules();
+  document.getElementById("media").value = "";
+  editingId = null;
+  document.getElementById("saveBtn").textContent =
+    "Create My Time Capsule 🚀";
 }
 
-function showCapsules() {
-  const capsules = JSON.parse(
-    localStorage.getItem("capsules") || "[]"
-  );
+// Countdown calculation.
+function getCountdown(date) {
 
-  document.getElementById("capsules").innerHTML =
-    capsules.map(c => `
-      <div class="capsule">
-        <h3>${escapeHTML(c.title)}</h3>
-        <p>Opens: ${escapeHTML(c.date)}</p>
-        <p>${escapeHTML(c.message)}</p>
-      </div>
-    `).join("");
+  const target = new Date(date + "T00:00:00");
+  const difference = target.getTime() - Date.now();
+
+  if (difference <= 0) return "Ready to open! 🎉";
+
+  const days = Math.floor(difference / 86400000);
+  const hours = Math.floor((difference % 86400000) / 3600000);
+  const minutes = Math.floor((difference % 3600000) / 60000);
+  const seconds = Math.floor((difference % 60000) / 1000);
+
+  return ${days} days ${hours} hours ${minutes} minutes ${seconds} seconds;
 }
 
-function escapeHTML(text) {
-  return String(text).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
+async function showCapsules() {
+
+  if (!database) return;
+
+  const capsules = await getAllCapsules();
+  const container = document.getElementById("capsules");
+
+  container.innerHTML = "";
+
+  if (!capsules.length) {
+    container.innerHTML =
+      "<p class='small'>No capsules yet. Create your first memory! ❤️</p>";
+    return;
+  }
+
+  capsules.sort((a,b) => a.date.localeCompare(b.date));
+
+  capsules.forEach(c => {
+
+    const isOpen = new Date() >= new Date(c.date + "T00:00:00");
+
+    const card = document.createElement("div");
+    card.className = "capsule";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "💌 " + c.title;
+    card.appendChild(heading);
+
+    const dateText = document.createElement("p");
+    dateText.textContent = "Opens: " + c.date;
+    card.appendChild(dateText);
+
+    if (isOpen) {
+
+      const status = document.createElement("p");
+      status.className = "unlocked";
+      status.textContent = "🔓 Your capsule is ready to open!";
+      card.appendChild(status);
+
+      const message = document.createElement("p");
+      message.style.whiteSpace = "pre-wrap";
+      message.textContent = c.message;
+      card.appendChild(message);
+
+      if (c.media) {
+        const url = URL.createObjectURL(c.media);
+
+        const preview = document.createElement(
+          c.mediaType.startsWith("video/") ? "video" : "img"
+        );
+
+        preview.src = url;
+        preview.className = "memory";
+
+        if (preview.tagName === "VIDEO") {
+          preview.controls = true;
+        }
+
+        card.appendChild(preview);
+      }
+
+    } else {
+
+      const locked = document.createElement("p");
+      locked.className = "locked";
+      locked.textContent = "🔒 Message locked until opening date.";
+      card.appendChild(locked);
+
+      const countdown = document.createElement("p");
+      countdown.className = "countdown";
+      countdown.textContent = "⏳ " + getCountdown(c.date);
+      countdown.dataset.date = c.date;
+      card.appendChild(countdown);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    const edit = document.createElement("button");
+    edit.className = "secondary";
+    edit.textContent = "Edit";
+    edit.onclick = () => editCapsule(c.id);
+
+    const remove = document.createElement("button");
+    remove.className = "delete";
+    remove.textContent = "Delete";
+    remove.onclick = () => removeCapsule(c.id);
+
+    actions.appendChild(edit);
+    actions.appendChild(remove);
+    card.appendChild(actions);
+
+    container.appendChild(card);
+  });
 }
 
-showCapsules();
+async function editCapsule(id) {
+
+  const capsules = await getAllCapsules();
+  const c = capsules.find(item => item.id === id);
+
+  if (!c) return;
+
+  document.getElementById("title").value = c.title;
+  document.getElementById("message").value = c.message;
+  document.getElementById("date").value = c.date;
+
+  editingId = id;
+
+  document.getElementById("saveBtn").textContent =
+    "Update My Time Capsule";
+
+  window.scrollTo({top: 0, behavior: "smooth"});
+}
+
+async function removeCapsule(id) {
+
+  if (!confirm("Are you sure you want to delete this capsule?")) return;
+
+  await deleteCapsule(id);
+  await showCapsules();
+}
+
+// Refresh countdown every second.
+setInterval(() => {
+
+  document.querySelectorAll(".countdown").forEach(element => {
+    element.textContent = "⏳ " + getCountdown(element.dataset.date);
+  });
+
+}, 1000);
+
 </script>
 
 </body>
