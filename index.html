@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TIME CAPSULE AI</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #101827;
+  color: white;
+  text-align: center;
+  padding: 30px 15px;
+}
+
+.container {
+  max-width: 500px;
+  margin: auto;
+  background: #1e293b;
+  padding: 25px;
+  border-radius: 15px;
+}
+
+input, textarea, button {
+  width: 100%;
+  padding: 13px;
+  margin: 10px 0;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+textarea {
+  min-height: 120px;
+}
+
+button {
+  background: #38bdf8;
+  color: #102033;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.capsule {
+  background: #334155;
+  padding: 15px;
+  margin-top: 15px;
+  border-radius: 10px;
+  text-align: left;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>⏳ TIME CAPSULE AI</h1>
+<p>Save a message for your future self.</p>
+
+<input id="title" placeholder="Capsule title">
+
+<textarea id="message"
+placeholder="Write a message to your future self..."></textarea>
+
+<label>Choose your opening date</label>
+<input type="date" id="date">
+
+<button onclick="saveCapsule()">
+Create My Time Capsule
+</button>
+
+<h2>My Capsules</h2>
+<div id="capsules"></div>
+
+</div>
+
+<script>
+function saveCapsule() {
+  const title = document.getElementById("title").value;
+  const message = document.getElementById("message").value;
+  const date = document.getElementById("date").value;
+
+  if (!title || !message || !date) {
+    alert("Please fill in all fields!");
+    return;
+  }
+
+  const capsules = JSON.parse(
+    localStorage.getItem("capsules") || "[]"
+  );
+
+  capsules.push({title, message, date});
+
+  localStorage.setItem(
+    "capsules",
+    JSON.stringify(capsules)
+  );
+
+  alert("Your time capsule has been saved!");
+
+  document.getElementById("title").value = "";
+  document.getElementById("message").value = "";
+  document.getElementById("date").value = "";
+
+  showCapsules();
+}
+
+function showCapsules() {
+  const capsules = JSON.parse(
+    localStorage.getItem("capsules") || "[]"
+  );
+
+  document.getElementById("capsules").innerHTML =
+    capsules.map(c => `
+      <div class="capsule">
+        <h3>${escapeHTML(c.title)}</h3>
+        <p>Opens: ${escapeHTML(c.date)}</p>
+        <p>${escapeHTML(c.message)}</p>
+      </div>
+    `).join("");
+}
+
+function escapeHTML(text) {
+  return String(text).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+showCapsules();
+</script>
+
+</body>
+</html>
